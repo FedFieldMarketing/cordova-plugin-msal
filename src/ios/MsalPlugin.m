@@ -301,6 +301,75 @@
     }
 }
 
+- (void)acquireTokenSilentAsync:(CDVInvokedUrlCommand*)command
+{
+    if (!self.isInit)
+    {
+        CDVPluginResult *result = [CDVPluginResult resultWithStatus:CDVCommandStatus_ERROR messageAsString:@"No configuration has been set yet. Call msalInit() before calling this."];
+        [self.commandDelegate sendPluginResult:result callbackId:command.callbackId];
+    }
+    else
+    {
+        CDVPluginResult *pluginResult = nil;
+        NSError *error = nil;
+        NSArray *accounts = [[self application] allAccounts:nil];
+        if ([accounts count] == 0)
+        {
+            pluginResult = [CDVPluginResult resultWithStatus:CDVCommandStatus_ERROR messageAsString:@"No accounts found on device."];
+            [self.commandDelegate sendPluginResult:pluginResult callbackId:command.callbackId];
+            return;
+        }
+        MSALAccount *account = nil;
+        NSString *accountId = [command.arguments objectAtIndex:0];
+        if ([self.accountMode isEqualToString:@"SINGLE"] || [accountId isEqual:[NSNull null]] || [accountId length] == 0)
+        {
+            account = accounts[0];
+        }
+        else
+        {
+            account = [[self application] accountForIdentifier:accountId error:&error];
+            if (error)
+            {
+                pluginResult = [CDVPluginResult resultWithStatus:CDVCommandStatus_ERROR messageAsString:[error localizedDescription]];
+                [self.commandDelegate sendPluginResult:pluginResult callbackId:command.callbackId];
+                return;
+            }
+        }
+        if (!account)
+        {
+            pluginResult = [CDVPluginResult resultWithStatus:CDVCommandStatus_ERROR messageAsString:@"Account not found"];
+            [self.commandDelegate sendPluginResult:pluginResult callbackId:command.callbackId];
+            return;
+        }
+
+        NSArray *requestedScopes = [command.arguments objectAtIndex:1];
+        NSArray *tokenScopes = [self scopes];
+        if (![requestedScopes isEqual:[NSNull null]] && [requestedScopes count] > 0)
+        {
+            tokenScopes = requestedScopes;
+        }
+
+        MSALSilentTokenParameters *silentParams = [[MSALSilentTokenParameters alloc] initWithScopes:tokenScopes account:account];
+        [[self application] acquireTokenSilentWithParameters:silentParams completionBlock:^(MSALResult *result, NSError *error) {
+            if (!error)
+            {
+                CDVPluginResult *pluginResult = [CDVPluginResult resultWithStatus:CDVCommandStatus_OK messageAsDictionary:[self getAuthResult:result]];
+                [self.commandDelegate sendPluginResult:pluginResult callbackId:command.callbackId];
+            }
+            else
+            {
+                NSString *message = [error.userInfo objectForKey:@"MSALErrorDescriptionKey"];
+                if (!message)
+                {
+                    message = [error localizedDescription];
+                }
+                CDVPluginResult *pluginResult = [CDVPluginResult resultWithStatus:CDVCommandStatus_ERROR messageAsString:message];
+                [self.commandDelegate sendPluginResult:pluginResult callbackId:command.callbackId];
+            }
+        }];
+    }
+}
+
 - (void)signInInteractive:(CDVInvokedUrlCommand*)command
 {
     if (!self.isInit)

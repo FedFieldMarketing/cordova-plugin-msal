@@ -125,6 +125,20 @@ interface MSALPlugin {
     accountId?: string
   );
 
+  /**
+   * Silently acquires an access token for the given account from the cache,
+   * refreshing it if it is expired. Use this after sign-in to get a token
+   * for calling an API.
+   *
+   * If `scopes` is omitted or empty, the scopes provided to msalInit() are used.
+   */
+  acquireTokenSilentAsync(
+    success: (resp: JwtToken) => any,
+    error: (err: any) => any,
+    accountId?: string,
+    scopes?: string[]
+  );
+
   signInInteractive(
     success: (resp: JwtToken) => any,
     error: (err: any) => any,

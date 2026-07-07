@@ -17,6 +17,7 @@
 - (NSDictionary *)getAuthResult:(MSALResult *)result;
 - (void)getAccounts:(CDVInvokedUrlCommand*)command;
 - (void)signInSilent:(CDVInvokedUrlCommand*)command;
+- (void)acquireTokenSilentAsync:(CDVInvokedUrlCommand*)command;
 - (void)signInInteractive:(CDVInvokedUrlCommand*)command;
 - (void)signOut:(CDVInvokedUrlCommand*)command;
 

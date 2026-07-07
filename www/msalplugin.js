@@ -84,6 +84,15 @@ module.exports = {
     signInSilent: function(successCallback, errorCallback, account) {
         cordova.exec(successCallback, errorCallback, 'MsalPlugin', 'signInSilent', [account]);
     },
+    acquireTokenSilentAsync: function(successCallback, errorCallback, account, scopes) {
+        if (typeof(account) === 'undefined' || account === null) {
+            account = '';
+        }
+        if (typeof(scopes) === 'undefined' || scopes === null) {
+            scopes = [];
+        }
+        cordova.exec(successCallback, errorCallback, 'MsalPlugin', 'acquireTokenSilentAsync', [account, scopes]);
+    },
     signInInteractive: function(successCallback, errorCallback, signInOptions) {
         if (typeof(signInOptions) === 'undefined') {
             signInOptions = {};

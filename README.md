@@ -154,8 +154,24 @@ window.cordova.plugins.msalPlugin.signOut(
     }
 );
 ```
+### Acquiring Access Tokens
+Once your user is signed in, use acquireTokenSilentAsync() to get an access token for calling an API. It retrieves the token from the cache, silently refreshing it if it has expired, and returns the same response object as signInSilent(). Don't rely on repeated signInSilent() calls for this - that method is for establishing the signed-in session, not for fetching fresh tokens on demand.
+```js
+window.cordova.plugins.msalPlugin.acquireTokenSilentAsync(
+    function(resp) {
+        // resp.token is your access token, see the response object below.
+    },
+    function(err) {
+        // The token couldn't be acquired silently, e.g. the account's
+        // refresh token has expired. Have the user sign in again
+        // interactively with signInInteractive().
+    },
+    myAccountId, // Required in MULTIPLE account mode; pass '' in SINGLE mode.
+    ['api://my-api-client-id/my.scope'] // Optional. Falls back to the scopes you passed to msalInit().
+);
+```
 ### Response Object
-The object returned by signInInteractive() and signInSilent() will look something like this:
+The object returned by signInInteractive(), signInSilent(), and acquireTokenSilentAsync() will look something like this:
 ```js
 {
     token: 'eyJ0eXAiOiJKV1QiLCJub...',

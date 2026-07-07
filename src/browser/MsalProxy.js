@@ -65,6 +65,48 @@ function signInSilent(success, error, opts) {
     }
 }
 
+function acquireTokenSilentAsync(success, error, opts) {
+    try {
+        let account = null;
+        if (accountMode === 'SINGLE' || !opts[0]) {
+            account = msalApp.getActiveAccount() || msalApp.getAllAccounts()[0];
+        } else {
+            account = msalApp.getAccountById(opts[0]);
+        }
+        if (account) {
+            const tokenRequest = {
+                scopes: (opts[1] && opts[1].length > 0) ? opts[1] : loginRequest.scopes,
+                account: account,
+                authority: loginRequest.authority
+            };
+            msalApp.acquireTokenSilent(tokenRequest)
+                .then(resp => {
+                    const result = {
+                        idToken: resp.idToken,
+                        token: resp.accessToken,
+                        account: {
+                            id: resp.uniqueId,
+                            username: resp.account.username,
+                            claims: []
+                        }
+                    };
+                    for (const property in resp.account.idTokenClaims) {
+                        result.account.claims.push({
+                            key: property,
+                            value: resp.account.idTokenClaims[property]
+                        });
+                    }
+                    success(result);
+                })
+                .catch(err => error(err));
+        } else {
+            error('No account currently exists');
+        }
+    } catch (e) {
+        error(e);
+    }
+}
+
 function signInInteractive(success, error, opts) {
     // Parse out all optional parameters.
     let loginHint = '';
@@ -199,6 +241,7 @@ module.exports = {
     msalInit: msalInit,
     signInInteractive: signInInteractive,
     signInSilent: signInSilent,
+    acquireTokenSilentAsync: acquireTokenSilentAsync,
     getAccounts: getAccounts,
     startLogger: startLogger,
     signOut: signOut

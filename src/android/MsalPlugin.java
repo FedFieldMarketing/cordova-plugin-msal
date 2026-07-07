@@ -61,6 +61,7 @@ public class MsalPlugin extends CordovaPlugin {
     private String[] scopes;
 
     private static final String SIGN_IN_SILENT = "signInSilent";
+    private static final String ACQUIRE_TOKEN_SILENT = "acquireTokenSilentAsync";
     private static final String SIGN_IN_INTERACTIVE = "signInInteractive";
     private static final String SIGN_OUT = "signOut";
     private static final String MSAL_INIT = "msalInit";
@@ -113,6 +114,17 @@ public class MsalPlugin extends CordovaPlugin {
             }
             if (SIGN_IN_SILENT.equals(action)) {
                 this.signinUserSilent(args.length() > 0 ? args.getString(0) : "");
+            }
+            if (ACQUIRE_TOKEN_SILENT.equals(action)) {
+                String account = args.length() > 0 && !args.isNull(0) ? args.getString(0) : "";
+                ArrayList<String> tokenScopes = new ArrayList<String>();
+                if (args.length() > 1 && !args.isNull(1)) {
+                    JSONArray scopesArg = args.getJSONArray(1);
+                    for (int i = 0; i < scopesArg.length(); ++i) {
+                        tokenScopes.add(scopesArg.getString(i));
+                    }
+                }
+                this.acquireTokenSilent(account, tokenScopes.toArray(new String[0]));
             }
             if (SIGN_OUT.equals(action)) {
                 this.signOut(args.length() > 0 ? args.getString(0) : "");
@@ -368,6 +380,90 @@ public class MsalPlugin extends CordovaPlugin {
                             String authority = MsalPlugin.this.appMultipleClient.getConfiguration().getDefaultAuthority().getAuthorityURL().toString();
                             AcquireTokenSilentParameters params = new AcquireTokenSilentParameters.Builder()
                                     .withScopes(Arrays.asList(MsalPlugin.this.scopes))
+                                    .fromAuthority(authority)
+                                    .forAccount(MsalPlugin.this.appMultipleClient.getAccount(account))
+                                    .withCallback(new SilentAuthenticationCallback() {
+                                        @Override
+                                        public void onSuccess(IAuthenticationResult authenticationResult) {
+                                            MsalPlugin.this.callbackContext.success(getAuthResult(authenticationResult));
+                                        }
+
+                                        @Override
+                                        public void onError(MsalException exception) {
+                                            MsalPlugin.this.callbackContext.error(exception.getMessage());
+                                        }
+                                    })
+                                    .build();
+                            MsalPlugin.this.appMultipleClient.acquireTokenSilentAsync(params);
+                        } catch (InterruptedException e) {
+                            MsalPlugin.this.callbackContext.error(e.getMessage());
+                        } catch (MsalException e) {
+                            MsalPlugin.this.callbackContext.error(e.getMessage());
+                        }
+                    }
+                });
+            }
+        }
+    }
+
+    private void acquireTokenSilent(final String account, final String[] requestedScopes) {
+        if (this.checkConfigInit()) {
+            final String[] tokenScopes = requestedScopes != null && requestedScopes.length > 0
+                    ? requestedScopes : this.scopes;
+            if (SINGLE_ACCOUNT.equals(accountMode)) {
+                cordova.getThreadPool().execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            String authority = MsalPlugin.this.appSingleClient.getConfiguration().getDefaultAuthority().getAuthorityURL().toString();
+                            if (MsalPlugin.this.appSingleClient.getCurrentAccount().getCurrentAccount() == null) {
+                                MsalPlugin.this.callbackContext.error("No account currently exists");
+                            } else {
+                                AcquireTokenSilentParameters params = new AcquireTokenSilentParameters.Builder()
+                                        .withScopes(Arrays.asList(tokenScopes))
+                                        .fromAuthority(authority)
+                                        .forAccount(MsalPlugin.this.appSingleClient.getCurrentAccount().getCurrentAccount())
+                                        .withCallback(new SilentAuthenticationCallback() {
+                                            @Override
+                                            public void onSuccess(IAuthenticationResult authenticationResult) {
+                                                MsalPlugin.this.callbackContext.success(getAuthResult(authenticationResult));
+                                            }
+
+                                            @Override
+                                            public void onError(MsalException exception) {
+                                                MsalPlugin.this.callbackContext.error(exception.getMessage());
+                                            }
+                                        })
+                                        .build();
+                                MsalPlugin.this.appSingleClient.acquireTokenSilentAsync(params);
+                            }
+                        } catch (InterruptedException e) {
+                            MsalPlugin.this.callbackContext.error(e.getMessage());
+                        } catch (MsalException e) {
+                            MsalPlugin.this.callbackContext.error(e.getMessage());
+                        }
+                    }
+                });
+            } else {
+                cordova.getThreadPool().execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            // Look for account first so we don't error out for one that doesn't exist
+                            boolean found = false;
+                            for (IAccount search : MsalPlugin.this.appMultipleClient.getAccounts()) {
+                                if (search.getId().equals(account)) {
+                                    found = true;
+                                    break;
+                                }
+                            }
+                            if (!found) {
+                                MsalPlugin.this.callbackContext.error("Account not found");
+                                return;
+                            }
+                            String authority = MsalPlugin.this.appMultipleClient.getConfiguration().getDefaultAuthority().getAuthorityURL().toString();
+                            AcquireTokenSilentParameters params = new AcquireTokenSilentParameters.Builder()
+                                    .withScopes(Arrays.asList(tokenScopes))
                                     .fromAuthority(authority)
                                     .forAccount(MsalPlugin.this.appMultipleClient.getAccount(account))
                                     .withCallback(new SilentAuthenticationCallback() {
